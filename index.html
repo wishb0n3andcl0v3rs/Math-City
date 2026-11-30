@@ -222,6 +222,17 @@ html.proj .score .nm{font-size:1.25rem}
 html.proj .podium{min-height:260px}
 /* Sala en pantalla grande: la compu no juega */
 html.screen #btnRoll{display:none}
+/* Cronómetro de respuesta */
+.qtimer{justify-self:start;font:400 1.5rem var(--font-display);padding:2px 14px;border:3px solid #1f1f1f;border-radius:99px;background:var(--yellow);color:#1f1f1f;box-shadow:0 3px 0 #1f1f1f}
+.qtimer.urgent{background:var(--red)}
+html.proj .qtimer{font-size:2.4rem}
+/* Modo admin */
+.adm section{display:grid;gap:8px}
+.adm h3{font-size:1.15rem}
+.adm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:700}
+.adm select{padding:.45rem .6rem;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.adm-btns{display:flex;gap:8px;flex-wrap:wrap}
+.adm-btns .btn:disabled{opacity:.5;cursor:not-allowed}
 html.screen #onCodeShow{font-size:5.5rem!important}
 html.screen #onList{font-size:1.7rem}
 </style>
@@ -231,9 +242,11 @@ html.screen #onList{font-size:1.7rem}
     <h1>Math <span>City</span></h1>
     <div class="top-actions">
       <button class="btn alt small" id="btnRules" type="button">Reglas</button>
+      <button class="btn alt small" id="btnAdmin" type="button">🔑 Admin</button>
       <button class="btn alt small" id="btnMute" type="button" aria-pressed="false">🔊 Sonido</button>
       <button class="btn alt small" id="btnProj" type="button" aria-pressed="false">Modo proyector</button>
       <button class="btn alt small" id="btnNew" type="button">Nueva partida</button>
+      <button class="btn alt small" id="btnStop" type="button" hidden>🏁 Terminar juego</button>
     </div>
   </header>
 
@@ -315,7 +328,7 @@ html.screen #onList{font-size:1.7rem}
     <section><h3>Los casilleros</h3><ul>
       <li><b>Pregunta (violeta):</b> otro jugador toma una tarjeta y lee la pregunta en voz alta. Si respondés bien, te quedás en el casillero. Si respondés mal, retrocedés 1 casillero. La respuesta está detrás de la tarjeta. Después de responder, termina tu turno.</li>
       <li><b>Premio (estrella):</b> volvés a tirar el dado y avanzás la cantidad que indique el nuevo resultado.</li>
-      <li><b>Monedas (verde):</b> sacás 2 tarjetas, leés las dos preguntas y elegís cuál responder.</li>
+      <li><b>Monedas (verde):</b> sacás 2 tarjetas, leés las dos preguntas y elegís cuál responder. Con una probabilidad de 1/100 te sale un <b>bonificador</b>: no hay pregunta y todos los jugadores avanzan 3 casilleros.</li>
       <li><b>Castigo (rojo):</b> retrocedés 2 casilleros.</li>
       <li><b>Normal (blanco):</b> no pasa nada. Termina tu turno.</li></ul></section>
     <section><h3>Qué preguntas hay</h3><p>Estadística, porcentajes, encuestas y frecuencia, fracciones y gráficos estadísticos. Por ejemplo: en una encuesta a 60 estudiantes, 24 prefieren jugar al fútbol. ¿Qué porcentaje representa?</p></section>
@@ -326,9 +339,41 @@ html.screen #onList{font-size:1.7rem}
       <li>No se puede cambiar una respuesta después de escuchar la solución.</li>
       <li>Todos deben respetar los turnos.</li>
       <li>Quien ya llegó a META no vuelve a participar.</li>
-      <li>No se pueden inventar ni modificar los resultados.</li></ol></section>
+      <li>No se pueden inventar ni modificar los resultados.</li>
+      <li>Cada pregunta se responde en 1 minuto como máximo. Si se acaba el tiempo, cuenta como incorrecta.</li></ol></section>
     <p class="hint">En esta versión, quien lee la tarjeta da vuelta la respuesta y marca si fue correcta. En el modo online no hace falta que nadie la revise: escribís tu respuesta y el sistema la corrige solo. Si un castigo o una respuesta incorrecta te devuelve a un casillero, no se cumple la acción de ese casillero.</p>
     <div class="modal-actions"><button class="btn" type="button" data-close="mRules">Entendido</button></div>
+  </div>
+</div>
+
+<!-- Modo admin -->
+<div class="scrim" id="mAdmin" hidden>
+  <div class="modal adm" role="dialog" aria-modal="true" aria-labelledby="admT">
+    <h2 id="admT">🔑 Modo admin</h2>
+    <p class="hint" id="admBlocked" hidden>El modo admin solo se puede usar desde el anfitrión de la sala (o en el modo «Mismo dispositivo»).</p>
+    <div id="admLogin">
+      <p class="hint">Ingresá la contraseña para activar los bonificadores.</p>
+      <div class="names"><label><input id="admPw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Contraseña" aria-label="Contraseña de admin"></label></div>
+      <p class="msg" id="admErr" role="alert"></p>
+      <div class="modal-actions"><button class="btn" id="admEnter" type="button">Entrar</button><button class="btn alt" type="button" data-close="mAdmin">Cancelar</button></div>
+    </div>
+    <div id="admPanel" hidden>
+      <section>
+        <h3>Bonificadores permanentes</h3>
+        <label class="adm-row">Dado turbo (se suma a cada tirada)
+          <select id="admDice"><option value="0">Sin bonus</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="5">+5</option></select></label>
+        <label class="adm-row">Bonificador en monedas (todos +3)
+          <select id="admCoin"><option value="0">Desactivado</option><option value="0.01">1/100 (normal)</option><option value="0.05">5/100</option><option value="0.1">10/100</option><option value="0.25">25/100</option><option value="0.5">50/100</option><option value="1">Siempre</option></select></label>
+      </section>
+      <section>
+        <h3>Adelantar ahora</h3>
+        <label class="adm-row">Quién<select id="admWho"></select></label>
+        <div class="adm-btns" id="admGive"><button class="btn small" type="button" data-n="1">+1</button><button class="btn small" type="button" data-n="2">+2</button><button class="btn small" type="button" data-n="3">+3</button><button class="btn small" type="button" data-n="5">+5</button></div>
+        <p class="hint" id="admInfo"></p>
+      </section>
+      <p class="hint">Al salir del modo admin se desactivan los bonificadores permanentes.</p>
+      <div class="modal-actions"><button class="btn" type="button" data-close="mAdmin">Cerrar</button><button class="btn alt" id="admExit" type="button">Salir del modo admin</button></div>
+    </div>
   </div>
 </div>
 
@@ -351,13 +396,14 @@ html.screen #onList{font-size:1.7rem}
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qWho">
     <div><p class="eyebrow" id="qKind">Casillero Pregunta</p><h2 id="qWho"></h2></div>
     <p class="hint" id="qHint"></p>
+    <p class="qtimer" id="qTimer" role="timer" hidden>⏱ 1:00</p>
     <div class="choose" id="choose" hidden>
       <button type="button" class="pick" id="pick0"><span class="strip">TARJETA 1</span><span class="pq" id="pq0"></span></button>
       <button type="button" class="pick" id="pick1"><span class="strip">TARJETA 2</span><span class="pq" id="pq1"></span></button>
     </div>
     <div class="flip" id="flip">
       <div class="card3d">
-        <div class="face front"><div class="strip">PREGUNTA</div><div class="body"><p class="q-text" id="qText"></p></div></div>
+        <div class="face front"><div class="strip" id="qStrip">PREGUNTA</div><div class="body"><p class="q-text" id="qText"></p></div></div>
         <div class="face back"><div class="strip">RESPUESTA</div><div class="body"><p class="a-text" id="aText"></p><p class="a-note" id="aNote"></p></div></div>
       </div>
     </div>
@@ -372,7 +418,7 @@ html.screen #onList{font-size:1.7rem}
 <!-- Final -->
 <div class="scrim" id="mEnd" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="endT">
-    <div><p class="eyebrow">Todos llegaron a la META</p><h2 id="endT"></h2></div>
+    <div><p class="eyebrow" id="endEy">Todos llegaron a la META</p><h2 id="endT"></h2></div>
     <div class="podium" id="podium"></div>
     <ol class="rank" id="rank"></ol>
     <p class="hint">✔ aciertos · ✖ errores · 🔥 mejor racha</p>
@@ -709,7 +755,7 @@ const S={n:2,names:['Jugador 1','Jugador 2','Jugador 3','Jugador 4'],players:[],
 let lastFocus=null;
 
 function mkPlayers(){
-  return Array.from({length:S.n},(_,i)=>({name:(S.names[i]||'').trim()||'Jugador '+(i+1),color:COLORS[S.cols[i]].h,avatar:S.avs[i],pos:0,fin:false,rank:0,hit:0,miss:0,streak:0,best:0,cat:{}}));
+  return Array.from({length:S.n},(_,i)=>({name:(S.names[i]||'').trim()||'Jugador '+(i+1),color:COLORS[S.cols[i]].h,avatar:S.avs[i],pos:0,fin:false,rank:0,hit:0,miss:0,streak:0,best:0,cat:{},last:0}));
 }
 function pawnXY(i,pos){
   const n=S.players.length;
@@ -860,9 +906,9 @@ async function roll(){
   say(p.name+' tira el dado…',false);
   await rollAnim($('die'),v,900);
   S.phase='moving';
-  say(p.name+' sacó un '+v+' y avanza.');
+  say(rollTxt(p,v));
   await sleep(350);
-  await stepTo(i,Math.min(61,p.pos+v));
+  await stepTo(i,Math.min(61,p.pos+mvOf(v)));
   await land(i);
   await sleep(600);
   nextTurn();
@@ -880,11 +926,12 @@ async function land(i){
     say(p.name+' cayó en una estrella: vuelve a tirar el dado.');fx(i,'¡Otra vez!',true,32);sfx('prize');await sleep(1000);
     S.phase='rolling';const v=rnd6();
     await rollAnim($('die'),v,900);S.phase='moving';
-    say(p.name+' sacó un '+v+' y avanza.');await sleep(350);
-    await stepTo(i,Math.min(61,p.pos+v));
+    say(rollTxt(p,v));await sleep(350);
+    await stepTo(i,Math.min(61,p.pos+mvOf(v)));
     await land(i);
   }
   else{
+    if(t==='C'&&Math.random()<ADM.coinP){await coinBonus(i);return;} // bonificador: todos +3
     const n=t==='C'?2:1;
     say(p.name+(n>1?' cayó en monedas: saca 2 tarjetas y elige una.':' cayó en una pregunta.'),true);S.phase='question';
     const ok=await askQuestion(p,n);rec(p,ok,S.curQ);
@@ -892,21 +939,87 @@ async function land(i){
     else{say(p.name+' respondió mal: retrocede 1 casillero.');fx(i,'-1',false);await sleep(800);await stepTo(i,Math.max(0,p.pos-1));}
   }
 }
-function nextCard(){
+const ANS_SECS=60; // tiempo máximo para responder cada pregunta
+let QT=null;
+function qTimerStop(){clearInterval(QT);QT=null;const el=$('qTimer');el.hidden=true;el.classList.remove('urgent');}
+function qTimerStart(secs,onEnd){ // cuenta regresiva basada en el reloj (no se atrasa si la pestaña se frena)
+  qTimerStop();const el=$('qTimer'),end=Date.now()+secs*1000;
+  const draw=l=>{el.textContent='⏱ '+Math.floor(l/60)+':'+String(l%60).padStart(2,'0');el.classList.toggle('urgent',l<=10);};
+  el.hidden=false;draw(secs);
+  QT=setInterval(()=>{const l=Math.max(0,Math.ceil((end-Date.now())/1000));draw(l);if(l<=0){clearInterval(QT);QT=null;if(onEnd)onEnd();}},250);
+}
+/* Dificultad de cada pregunta (las que no figuran son de nivel medio) */
+const EASYQ=new Set([
+  "¿Qué es la moda?",
+  "Encontrá la moda: 3, 5, 5, 7, 8, 5, 9, 3, 7, 5, 8",
+  "Calculá el rango: 12, 15, 18, 20, 25",
+  "En una encuesta, 10 alumnos prefieren fútbol, 8 básquet y 7 vóley. ¿Cuántos alumnos participaron?",
+  "¿Qué gráfico se puede utilizar para representar porcentajes?",
+  "Encontrá la mediana: 2, 4, 6, 8, 10.",
+  "Encontrá la moda: 2, 3, 3, 4, 5, 5, 5, 6.",
+  "Encontrá la moda: 1, 2, 2, 3, 4, 2, 5, 1.",
+  "Calculá el rango: 7, 19, 4, 11, 16.",
+  "¿Qué es la frecuencia absoluta?",
+  "¿Qué gráfico conviene para mostrar cómo cambia la temperatura a lo largo del día?",
+  "¿Qué representa cada sector de un gráfico circular?",
+  "Los datos son 8, 8, 9, 10, 10, 10, 12. ¿Cuál es la moda?",
+  "En una bolsa hay 3 bolitas rojas y 1 azul. ¿Qué fracción del total son rojas?",
+  "¿Qué porcentaje representa la fracción 1/2?",
+  "Calculá el promedio de 2, 2, 2, 2 y 2.",
+  "¿Qué es una encuesta?",
+  "¿Qué es la población en estadística?",
+  "¿Qué es una muestra?",
+  "Encontrá la moda de estos colores: rojo, azul, azul, verde, rojo, azul.",
+  "Calculá el rango: 31, 8, 22, 15, 40.",
+  "En un gráfico de barras, la barra de fútbol llega a 12 y la de básquet a 8. ¿Cuántos más eligieron fútbol?",
+  "El 50% de 80 alumnos va a la mañana. ¿Cuántos alumnos son?",
+  "Calculá el promedio de 100, 200 y 300.",
+  "¿Cuál es el 10% de 450?"
+]);
+const HARDQ=new Set([
+  "En una encuesta de 40 personas, 20 prefieren perros, 12 gatos y 8 otros animales. ¿Qué porcentaje prefiere gatos?",
+  "Los datos son 4, 6, 6, 8, 10, 12. ¿Cuál es la mediana?",
+  "Una encuesta obtuvo estos resultados: 15 votos para rojo, 10 para azul y 5 para verde. ¿Qué fracción del total representa el color azul?",
+  "Calculá mediana y moda de: 2, 4, 4, 6, 8, 10.",
+  "Una encuesta tiene 100 respuestas: 45 votaron por A, 35 por B y el resto por C. ¿Cuántos votaron por C?",
+  "Calculá la mediana: 10, 20, 30, 40.",
+  "En una tabla, un dato aparece 6 veces de un total de 24 datos. ¿Cuál es su frecuencia relativa?",
+  "Un alumno sacó 7, 9 y 8. ¿Qué nota necesita en la cuarta prueba para tener promedio 8?",
+  "En una encuesta a 25 chicos, 5 eligen verde, 10 rojo y 10 azul. ¿Qué fracción eligió verde? (simplificá)",
+  "El promedio de tres números es 6. Dos de ellos son 4 y 6. ¿Cuál es el tercero?",
+  "Calculá la mediana: 12, 8, 10, 14, 6, 16."
+]);
+const lvlOf=q=>HARDQ.has(q[0])?3:EASYQ.has(q[0])?1:2; // 1 fácil · 2 media · 3 difícil
+const lvName=l=>l===3?'DIFÍCIL':l===1?'FÁCIL':'MEDIA';
+/* Alternancia individual: si a un jugador le tocó una difícil, la siguiente suya es fácil, y viceversa */
+const wantFor=p=>p.last===3?1:p.last===1?3:0; // 0 = cualquiera
+function nextCard(want){ // want: 1 fácil · 3 difícil · 0 cualquiera
   if(S.dp>=S.deck.length){S.deck=QA.map((_,k)=>k);for(let k=S.deck.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[S.deck[k],S.deck[j]]=[S.deck[j],S.deck[k]];}S.dp=0;}
-  return QA[S.deck[S.dp++]];
+  if(!want)return QA[S.deck[S.dp++]];
+  for(const L of (want===3?[3,2,1]:[1,2,3])){ // si no queda del nivel pedido, se usa el más cercano
+    for(let j=S.dp;j<S.deck.length;j++)if(lvlOf(QA[S.deck[j]])===L)return QA[S.deck.splice(j,1)[0]];
+  }
+  S.dp=S.deck.length;return nextCard(want); // se agotó el mazo: se baraja de nuevo
 }
 function askQuestion(p,n){
   return new Promise(res=>{
-    const cards=[nextCard()];if(n>1)cards.push(nextCard());
+    const w=wantFor(p),cards=[nextCard(w)];if(n>1)cards.push(nextCard(w));
     $('qKind').textContent=n>1?'Casillero Monedas':'Casillero Pregunta';
     $('qWho').textContent='Responde '+p.name;
     $('btnReveal').hidden=true;$('btnOk').hidden=true;$('btnBad').hidden=true;
+    qTimerStop();let over=false;
+    const timeUp=()=>{ // se acabó el minuto: se muestra la respuesta y cuenta como incorrecta
+      if(over)return;over=true;
+      $('flip').classList.add('is-back');['btnReveal','btnOk','btnBad'].forEach(x=>$(x).hidden=true);
+      $('qHint').textContent='⏰ ¡Se acabó el tiempo! La respuesta cuenta como incorrecta.';$('qHint').style.fontWeight='800';
+      setTimeout(()=>done(false),3500);
+    };
     const show=q=>{S.curQ=q;
-      $('qText').textContent=q[0];$('aText').textContent=q[1];$('aNote').textContent=q[2]||'';$('aNote').hidden=!q[2];
+      $('qText').textContent=q[0];$('qStrip').textContent='PREGUNTA · '+lvName(lvlOf(q));$('aText').textContent=q[1];$('aNote').textContent=q[2]||'';$('aNote').hidden=!q[2];
       $('flip').classList.remove('is-back');$('choose').hidden=true;$('flip').hidden=false;
       $('qHint').textContent='Otro jugador lee la pregunta en voz alta. La respuesta está detrás de la tarjeta.';
-      $('btnReveal').hidden=false;$('btnReveal').focus();
+      $('btnReveal').hidden=false;$('btnReveal').focus();$('qHint').style.fontWeight='';
+      qTimerStart(ANS_SECS,timeUp);
     };
     if(n>1){
       $('flip').hidden=true;$('choose').hidden=false;
@@ -914,8 +1027,8 @@ function askQuestion(p,n){
       cards.forEach((q,k)=>{$('pq'+k).textContent=q[0];$('pick'+k).onclick=()=>show(q);});
     }else{show(cards[0]);}
     openM('mQuestion');
-    const done=ok=>{sfx(ok?'ok':'bad');closeM('mQuestion');res(ok);};
-    $('btnReveal').onclick=()=>{$('flip').classList.add('is-back');$('btnReveal').hidden=true;$('btnOk').hidden=false;$('btnBad').hidden=false;$('btnOk').focus();};
+    const done=ok=>{over=true;qTimerStop();sfx(ok?'ok':'bad');closeM('mQuestion');res(ok);};
+    $('btnReveal').onclick=()=>{qTimerStop();$('flip').classList.add('is-back');$('btnReveal').hidden=true;$('btnOk').hidden=false;$('btnBad').hidden=false;$('btnOk').focus();};
     $('btnOk').onclick=()=>done(true);$('btnBad').onclick=()=>done(false);
   });
 }
@@ -938,6 +1051,7 @@ function catOf(q){
 }
 /* Registra aciertos, errores, racha y aciertos por tema */
 function rec(p,ok,q){
+  p.last=lvlOf(q); // dificultad de la última pregunta de este jugador
   if(ok){p.hit++;p.streak++;p.best=Math.max(p.best,p.streak);const c=catOf(q);p.cat[c]=(p.cat[c]||0)+1;}
   else{p.miss++;p.streak=0;}
 }
@@ -969,13 +1083,14 @@ function stopConfetti(){cancelAnimationFrame(cfId);const cv=$('confetti');cv.get
 
 function endGame(){
   S.phase='end';markActive();renderScore();
+  $('endEy').textContent=S.forced?'Partida terminada por el anfitrión':'Todos llegaron a la META';
   const sorted=S.players.slice().sort((a,b)=>a.rank-b.rank);
   $('endT').textContent='Ganó '+sorted[0].name;
   // podio: 2.º, 1.º, 3.º
   $('podium').innerHTML=[1,0,2].filter(k=>sorted[k]).map(k=>{const p=sorted[k];
     return `<div class="pod pod${k+1}" style="--c:${p.color}"><span class="pav">${p.avatar}</span><b>${esc(p.name)}</b><div class="blk"><span>${k+1}</span></div></div>`;}).join('');
   // tabla de posiciones con estadísticas por jugador
-  $('rank').innerHTML=sorted.map((p,k)=>`<li class="${k===0?'win':''}"><span class="pos">${p.rank}</span><span class="dot" style="--c:${p.color}"></span>${p.avatar} ${esc(p.name)}<span class="st">✔ ${p.hit} · ✖ ${p.miss} · 🔥 ${p.best}${k===0?'<br>llegó primero':''}</span></li>`).join('');
+  $('rank').innerHTML=sorted.map((p,k)=>`<li class="${k===0?'win':''}"><span class="pos">${p.rank}</span><span class="dot" style="--c:${p.color}"></span>${p.avatar} ${esc(p.name)}<span class="st">✔ ${p.hit} · ✖ ${p.miss} · 🔥 ${p.best}${k===0?(p.fin?'<br>llegó primero':'<br>iba primero'):(!p.fin?'<br>Casillero '+p.pos:'')}</span></li>`).join('');
   // medallas
   const got=MEDALS.map(m=>{
     const sc=sorted.map(m.score),mx=Math.max(...sc);if(mx<(m.min||1))return '';
@@ -983,7 +1098,7 @@ function endGame(){
     return `<div class="medal"><span class="mi">${m.ico}</span><div><b>${m.name}</b><small>${who} · ${m.desc}</small></div></div>`;
   }).join('');
   $('medals').innerHTML=got?'<p class="eyebrow">Medallas</p>'+got:'';
-  logOnly('Fin de la partida. Ganó '+sorted[0].name+', que llegó primero a la META.');
+  logOnly(S.forced?'El anfitrión terminó la partida. Ganó '+sorted[0].name+(sorted[0].fin?', que llegó primero a la META.':', que era quien más había avanzado.'):'Fin de la partida. Ganó '+sorted[0].name+', que llegó primero a la META.');
   openM('mEnd');sfx('win');if(!RM)confetti();
 }
 function toSetup(){
@@ -1007,6 +1122,11 @@ $('names').addEventListener('input',e=>{const m=/^nm(\d)$/.exec(e.target.id);if(
 $('btnStart').onclick=startGame;
 $('btnRules').onclick=()=>openM('mRules');
 $('btnRoll').onclick=()=>ONL.on?onlRoll():roll();
+$('btnStop').onclick=()=>{
+  if(!ONL.on||!ONL.host||!ONL.started)return;
+  if(!S.confirmStop){S.confirmStop=1;$('btnStop').textContent='Tocá otra vez para terminar';setTimeout(()=>{S.confirmStop=0;$('btnStop').textContent='🏁 Terminar juego';},3500);return;}
+  S.confirmStop=0;$('btnStop').textContent='🏁 Terminar juego';hForceEnd();
+};
 $('btnRollOff').onclick=doRollOff;
 $('btnGo').onclick=beginPlay;
 $('btnAgain').onclick=()=>{if(ONL.on)return hStart();closeM('mEnd');stopConfetti();S.players.forEach(p=>{p.pos=0;p.fin=false;p.rank=0;Object.assign(p,{hit:0,miss:0,streak:0,best:0,cat:{}});});S.finished=0;S.deck=[];S.dp=0;S.phase='sorteo';$('turn').hidden=true;renderPawns();renderScore();$('log').innerHTML='';logOnly('Nueva partida con los mismos jugadores.');openRollOff();};
@@ -1040,8 +1160,68 @@ $('btnProj').onclick=()=>{
   try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen();}catch(e){}
 };
 
+/* ---------- MODO ADMIN Y BONIFICADORES ---------- */
+const ADM={on:false,dice:0,coinP:0.01}; // dice: bonus fijo por tirada · coinP: probabilidad del bonificador en monedas
+const cyrb53=(s,seed=7)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0,c;i<s.length;i++){c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);};
+const ADM_HASH=4654186831203473;
+const mvOf=v=>v+ADM.dice;
+const rollTxt=(p,v)=>p.name+' sacó un '+v+(ADM.dice?' (+'+ADM.dice+' de bonus) y avanza '+(v+ADM.dice):' y avanza')+'.';
+/* Helpers que funcionan igual en modo local y online (en online solo corre el anfitrión) */
+async function sayA(msg){if(ONL.on)await E({t:'say',msg});else say(msg);}
+async function fxA(k,text,good,size,sfxName){if(ONL.on)await E({t:'fx',who:k,text,good,size,sfx:sfxName});else{fx(k,text,good,size);if(sfxName)sfx(sfxName);}}
+async function adv(k,n){ // adelanta n casilleros a un jugador (sin activar el casillero donde cae)
+  const p=S.players[k];if(!p||p.fin)return;
+  await fxA(k,'+'+n,true,44,'prize');await hs(500);
+  const to=Math.min(61,p.pos+n);
+  if(ONL.on)await E({t:'move',who:k,to});else await stepTo(k,to);
+  if(to===61){
+    if(ONL.on){const rank=++S.finished;await E({t:'fin',who:k,rank,msg:p.name+' llegó a la META (puesto '+rank+').'});}
+    else{p.fin=true;p.rank=++S.finished;renderScore();sfx('finish');say(p.name+' llegó a la META (puesto '+p.rank+').');}
+  }
+}
+async function bonusAll(first,n){const N=S.players.length;for(let d=0;d<N;d++)await adv((first+d)%N,n);}
+async function coinBonus(i){ // 1/100 en las monedas: todos avanzan 3
+  const p=S.players[i];
+  await sayA('🎁 ¡'+p.name+' sacó un BONIFICADOR en las monedas! Todos avanzan 3 casilleros.');
+  await fxA(i,'🎁',true,48,'prize');await hs(1400);
+  await bonusAll(i,3);
+}
+const admCan=()=>ONL.on?(ONL.host&&ONL.started&&ONL.phase==='idle'):S.phase==='idle';
+function announce(msg){if(ONL.on){if(ONL.host&&ONL.started)emit({t:'say',msg});}else if(S.phase!=='setup')say(msg);}
+async function admGive(who,n){
+  if(!admCan())return admRender();
+  const first=S.cur;closeM('mAdmin');
+  if(ONL.on)ONL.phase='busy';else S.phase='busy';
+  await sayA('🔑 Admin: '+(who==='all'?'todos avanzan ':S.players[+who].name+' avanza ')+n+' casillero'+(n>1?'s':'')+'.');
+  if(who==='all')await bonusAll(first,n);else await adv(+who,n);
+  if(S.players.every(p=>p.fin)){if(ONL.on)await hEnd();else endGame();return;}
+  if(S.players[S.cur].fin){if(ONL.on)await hNext();else nextTurn();return;}
+  if(ONL.on)await hTurn(S.cur);else S.phase='idle';
+}
+function admRender(){
+  const blocked=ONL.on&&!ONL.host;
+  $('admBlocked').hidden=!blocked;$('admLogin').hidden=blocked||ADM.on;$('admPanel').hidden=blocked||!ADM.on;
+  if(blocked||!ADM.on)return;
+  $('admDice').value=String(ADM.dice);$('admCoin').value=String(ADM.coinP);
+  const ok=admCan();
+  $('admWho').innerHTML='<option value="all">Todos</option>'+S.players.map((p,i)=>p.fin?'':`<option value="${i}">${p.avatar} ${esc(p.name)}</option>`).join('');
+  $('admWho').disabled=!ok;$('admGive').querySelectorAll('button').forEach(b=>b.disabled=!ok);
+  $('admInfo').textContent=ok?'Todos verán el aviso en el historial.':'Disponible durante la partida, justo antes de que alguien tire el dado.';
+}
+$('btnAdmin').onclick=()=>{$('admErr').textContent='';admRender();openM('mAdmin');if(!$('admLogin').hidden)$('admPw').focus();};
+$('admEnter').onclick=()=>{
+  if(cyrb53($('admPw').value)===ADM_HASH){ADM.on=true;$('admPw').value='';$('admErr').textContent='';admRender();}
+  else{$('admErr').textContent='Contraseña incorrecta.';$('admPw').select();}
+};
+$('admPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('admEnter').click();});
+$('admDice').onchange=()=>{ADM.dice=+$('admDice').value;announce('🔑 Admin: dado turbo '+(ADM.dice?'+'+ADM.dice:'desactivado')+'.');};
+$('admCoin').onchange=()=>{ADM.coinP=+$('admCoin').value;announce('🔑 Admin: bonificador en monedas '+(ADM.coinP?Math.round(ADM.coinP*100)+'/100':'desactivado')+'.');};
+$('admGive').onclick=e=>{const b=e.target.closest('button[data-n]');if(b&&!b.disabled)admGive($('admWho').value,+b.dataset.n);};
+$('admExit').onclick=()=>{ADM.on=false;ADM.dice=0;ADM.coinP=0.01;closeM('mAdmin');};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mAdmin').hidden)closeM('mAdmin');});
+
 /* ---------- MODO ONLINE (WebRTC con PeerJS; el anfitrión ejecuta las reglas) ---------- */
-const ONL={on:false,host:false,me:-1,peer:null,hostConn:null,code:'',lobby:[],list:[],started:false,pending:null,phase:'idle',av:AVATARS[0],q:null,screen:false,wasProj:false};
+const ONL={on:false,host:false,me:-1,peer:null,hostConn:null,code:'',lobby:[],list:[],started:false,pending:null,phase:'idle',av:AVATARS[0],q:null,screen:false,wasProj:false,gen:0};
 const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PFX='mathcity-';
 const genCode=()=>Array.from({length:5},()=>CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join('');
 const clean=s=>String(s||'').replace(/[<>]/g,'').trim().slice(0,14)||'Jugador';
@@ -1050,7 +1230,8 @@ const enq=ev=>(Q=Q.then(()=>apply(ev)).catch(e=>console.error(e)));
 const bc=ev=>ONL.lobby.forEach(l=>{if(l.conn&&l.conn.open)l.conn.send(ev);});
 const emit=ev=>{bc(ev);return enq(ev);};
 const hang=()=>new Promise(()=>{});
-const E=ev=>ONL.started?emit(ev).then(()=>ONL.started?undefined:hang()):hang(); // si se cancela la partida, el flujo se frena
+const E=ev=>{const g=ONL.gen;return ONL.started?emit(ev).then(()=>(ONL.started&&ONL.gen===g)?undefined:hang()):hang();}; // si se cancela o se termina la partida, el flujo se frena
+const hs=ms=>{const g=ONL.gen;return new Promise(r=>setTimeout(()=>{if(g===ONL.gen)r();},RM?Math.min(ms,40):ms));}; // pausa del anfitrión: no continúa si la partida terminó
 const sendHost=m=>{if(ONL.host)hMsg(0,m);else if(ONL.hostConn&&ONL.hostConn.open)ONL.hostConn.send(m);};
 const onlErr=m=>{$('onErr').textContent=m||'';};
 function setScreen(on){ // la compu de la sala en pantalla grande usa el modo proyector
@@ -1082,6 +1263,7 @@ function pushLobby(){
 function resetOnl(){
   try{ONL.peer&&ONL.peer.destroy();}catch(e){}
   if(ONL.host&&ONL.screen)setScreen(false);
+  ONL.gen++;$('btnStop').hidden=true; // corta cualquier turno en curso
   Object.assign(ONL,{screen:false,on:false,host:false,me:-1,peer:null,hostConn:null,code:'',lobby:[],list:[],started:false,pending:null,phase:'idle',q:null});
   Q=Promise.resolve();
 }
@@ -1212,7 +1394,7 @@ function hLeave(c){
   if(S.cur===i&&ONL.phase==='idle')hNext();
 }
 async function hStart(){
-  ONL.lobby=ONL.lobby.filter(l=>!l.left);ONL.started=false;pushLobby();
+  ONL.gen++;ONL.lobby=ONL.lobby.filter(l=>!l.left);ONL.started=false;pushLobby();
   if(ONL.lobby.length<2)return;
   ONL.started=true;ONL.pending=null;
   const pl=ONL.lobby.map(l=>({name:l.name,av:l.av})),cur=Math.floor(Math.random()*pl.length);
@@ -1230,11 +1412,11 @@ async function hRoll(){
   await E({t:'lock'});
   await E({t:'say',msg:p.name+' tira el dado…',log:false});
   await E({t:'die',v});
-  await E({t:'say',msg:p.name+' sacó un '+v+' y avanza.'});
-  await sleep(350);
-  await E({t:'move',who:i,to:Math.min(61,p.pos+v)});
+  await E({t:'say',msg:rollTxt(p,v)});
+  await hs(350);
+  await E({t:'move',who:i,to:Math.min(61,p.pos+mvOf(v))});
   await hLand(i);
-  await sleep(600);
+  await hs(600);
   await hNext();
 }
 async function hLand(i){
@@ -1244,38 +1426,50 @@ async function hLand(i){
   if(t==='B')await E({t:'say',msg:p.name+' cayó en un casillero normal. No pasa nada.'});
   else if(t==='X'){
     await E({t:'say',msg:p.name+' cayó en un castigo: retrocede 2 casilleros.'});
-    await E({t:'fx',who:i,text:'-2',good:false,sfx:'punish'});await sleep(800);
+    await E({t:'fx',who:i,text:'-2',good:false,sfx:'punish'});await hs(800);
     await E({t:'move',who:i,to:Math.max(0,p.pos-2)});
   }else if(t==='S'){
     await E({t:'say',msg:p.name+' cayó en una estrella: vuelve a tirar el dado.'});
-    await E({t:'fx',who:i,text:'¡Otra vez!',good:true,size:32,sfx:'prize'});await sleep(1000);
+    await E({t:'fx',who:i,text:'¡Otra vez!',good:true,size:32,sfx:'prize'});await hs(1000);
     const v=rnd6();await E({t:'die',v});
-    await E({t:'say',msg:p.name+' sacó un '+v+' y avanza.'});await sleep(350);
-    await E({t:'move',who:i,to:Math.min(61,p.pos+v)});
+    await E({t:'say',msg:rollTxt(p,v)});await hs(350);
+    await E({t:'move',who:i,to:Math.min(61,p.pos+mvOf(v))});
     await hLand(i);
   }else{
+    if(t==='C'&&Math.random()<ADM.coinP){await coinBonus(i);return;} // bonificador: todos +3
     const n=t==='C'?2:1;
     await E({t:'say',msg:p.name+(n>1?' cayó en monedas: saca 2 tarjetas y elige una.':' cayó en una pregunta.')});
     const ok=await hAsk(i,n);
     if(ok)await E({t:'say',msg:p.name+' respondió bien y se queda en el casillero.'});
-    else{await E({t:'say',msg:p.name+' respondió mal: retrocede 1 casillero.'});await E({t:'fx',who:i,text:'-1',good:false});await sleep(800);await E({t:'move',who:i,to:Math.max(0,p.pos-1)});}
+    else{await E({t:'say',msg:p.name+' respondió mal: retrocede 1 casillero.'});await E({t:'fx',who:i,text:'-1',good:false});await hs(800);await E({t:'move',who:i,to:Math.max(0,p.pos-1)});}
   }
 }
 async function hAsk(i,n){
-  const p=S.players[i],cards=[nextCard()];if(n>1)cards.push(nextCard());
+  const p=S.players[i],w=wantFor(p),cards=[nextCard(w)];if(n>1)cards.push(nextCard(w));
   ONL.q={who:i};
   await E({t:'q',who:i,n,cards:cards.map(c=>c[0])});
   let k=0;if(n>1)k=await ask(i,'pick',0);
   const card=cards[k];S.curQ=card;
-  const pr=ask(i,'given',''); // se registra antes de mostrar la pregunta para no perder la respuesta
-  await E({t:'qshow',text:card[0]});
-  const given=await pr;
-  const ok=gradeAnswer(card,given); // corrección automática
-  await E({t:'qgrade',given,ok,a:card[1],note:card[2]||''});
-  await sleep(3500);
+  const pr=ask(i,'given',''),P0=ONL.pending; // se registra antes de mostrar la pregunta para no perder la respuesta
+  let timedOut=false; // el anfitrión es quien manda el tiempo (+2 s de margen por la demora de red)
+  const tm=setTimeout(()=>{if(ONL.pending===P0){ONL.pending=null;timedOut=true;P0.resolve('');}},(ANS_SECS+2)*1000);
+  await E({t:'qshow',text:card[0],lv:lvlOf(card),secs:ANS_SECS});
+  const given=await pr;clearTimeout(tm);
+  const ok=!timedOut&&gradeAnswer(card,given); // corrección automática
+  await E({t:'qgrade',given,ok,a:card[1],note:card[2]||'',to:timedOut});
+  await hs(3500);
   rec(p,ok,card);
   await E({t:'qend',ok,st:S.players.map(x=>({hit:x.hit,miss:x.miss,streak:x.streak,best:x.best,cat:x.cat}))});
   return ok;
+}
+async function hForceEnd(){ // el anfitrión termina la partida cuando quiere
+  if(!ONL.host||!ONL.started||ONL.phase==='end')return;
+  ONL.gen++;ONL.pending=null;ONL.phase='end'; // frena el turno en curso
+  let r=S.finished;
+  S.players.filter(p=>!p.rank)
+    .sort((a,b)=>(+!!a.left)-(+!!b.left)||b.pos-a.pos||b.hit-a.hit||a.miss-b.miss) // más avanzado primero
+    .forEach(p=>{p.rank=++r;});
+  await emit({t:'end',forced:true,st:S.players.map(x=>({hit:x.hit,miss:x.miss,streak:x.streak,best:x.best,cat:x.cat,rank:x.rank}))});
 }
 async function hEnd(){
   let r=S.finished;S.players.forEach(p=>{if(p.left&&!p.rank)p.rank=++r;});
@@ -1295,8 +1489,8 @@ async function apply(ev){
   case 'start':{
     closeM('mEnd');stopConfetti();ONL.started=true;
     S.n=ev.pl.length;S.names=ev.pl.map(x=>x.name);S.avs=ev.pl.map(x=>x.av);S.cols=[0,1,2,3];
-    S.players=mkPlayers();S.cur=ev.cur;S.finished=0;S.phase='idle';
-    setView('game');$('btnNew').hidden=!ONL.host;$('btnAgain').hidden=false;$('btnChange').textContent='Cambiar jugadores';
+    S.players=mkPlayers();S.cur=ev.cur;S.finished=0;S.phase='idle';S.forced=false;
+    setView('game');$('btnNew').hidden=!ONL.host;$('btnStop').hidden=!ONL.host;$('btnAgain').hidden=false;$('btnChange').textContent='Cambiar jugadores';
     renderPawns();renderScore();$('log').innerHTML='';
     logOnly('Empieza una partida online de '+S.n+' jugadores. Gana quien llegue primero a la META.');
     logOnly('Sorteo inicial: empieza '+S.players[ev.cur].name+'.');faceTo($('die'),1);showTurn();break;}
@@ -1313,7 +1507,7 @@ async function apply(ev){
   case 'fin':{const p=S.players[ev.who];p.fin=true;p.rank=ev.rank;S.finished=Math.max(S.finished,ev.rank);renderScore();sfx('finish');say(ev.msg);break;}
   case 'left':{const p=S.players[ev.who];p.left=p.fin=true;logOnly(p.name+' se desconectó.');const el=$('pawn'+ev.who);if(el)el.style.display='none';renderScore();break;}
   case 'q':{
-    ONL.q={who:ev.who};S.phase='question';const mine=ONL.me===ev.who;
+    qTimerStop();ONL.q={who:ev.who};S.phase='question';const mine=ONL.me===ev.who;
     $('qKind').textContent=ev.n>1?'Casillero Monedas':'Casillero Pregunta';$('qWho').textContent='Responde '+S.players[ev.who].name;
     ['btnReveal','btnOk','btnBad'].forEach(x=>$(x).hidden=true);$('qGiven').hidden=true;$('ansRow').hidden=true;$('ansIn').value='';
     $('flip').hidden=true;$('choose').hidden=true;$('qHint').style.fontWeight='';
@@ -1324,28 +1518,30 @@ async function apply(ev){
     openM('mQuestion');break;}
   case 'qshow':{
     const mine=ONL.me===ONL.q.who,w=S.players[ONL.q.who].name;
-    $('qText').textContent=ev.text;$('aText').textContent='';$('aNote').textContent='';$('aNote').hidden=true;
+    $('qText').textContent=ev.text;$('qStrip').textContent='PREGUNTA · '+lvName(ev.lv||2);$('aText').textContent='';$('aNote').textContent='';$('aNote').hidden=true;
     $('flip').classList.remove('is-back');$('choose').hidden=true;$('flip').hidden=false;
     ['btnReveal','btnOk','btnBad'].forEach(x=>$(x).hidden=true);
     $('qGiven').hidden=true;$('qHint').style.fontWeight='';
-    $('ansIn').value='';$('ansRow').hidden=!mine;
+    $('ansIn').value='';$('ansIn').disabled=false;$('ansSend').disabled=false;$('ansRow').hidden=!mine;
+    qTimerStart(ev.secs||ANS_SECS,()=>{if(mine&&!$('ansRow').hidden){$('ansIn').disabled=true;$('ansSend').disabled=true;$('qHint').textContent='⏰ Se acabó el tiempo…';}});
     $('qHint').textContent=mine?'Escribí tu respuesta y tocá Enviar. El sistema la corrige solo.':w+' está respondiendo…';
     if(mine)setTimeout(()=>$('ansIn').focus({preventScroll:true}),60);
     break;}
   case 'qgrade':{
     const w=S.players[ONL.q.who].name;
-    $('ansRow').hidden=true;
+    qTimerStop();$('ansRow').hidden=true;
     $('aText').textContent=ev.a;$('aNote').textContent=ev.note||'';$('aNote').hidden=!ev.note;
     $('flip').classList.add('is-back');
     $('qGiven').textContent=w+' respondió: «'+(ev.given||'(sin respuesta)')+'»';$('qGiven').hidden=false;
-    $('qHint').textContent=ev.ok?'✅ ¡Correcta! Se queda en el casillero.':'❌ Incorrecta. Retrocede 1 casillero.';
+    $('qHint').textContent=ev.ok?'✅ ¡Correcta! Se queda en el casillero.':(ev.to?'⏰ Se acabó el tiempo. Incorrecta: retrocede 1 casillero.':'❌ Incorrecta. Retrocede 1 casillero.');
     $('qHint').style.fontWeight='800';sfx(ev.ok?'ok':'bad');break;}
-  case 'qend':closeM('mQuestion');ev.st.forEach((s,i)=>Object.assign(S.players[i],s));break;
+  case 'qend':qTimerStop();closeM('mQuestion');ev.st.forEach((s,i)=>Object.assign(S.players[i],s));break;
   case 'end':
+    S.forced=!!ev.forced;qTimerStop();closeM('mQuestion');closeM('mRoll');$('btnStop').hidden=true;
     ev.st.forEach((s,i)=>Object.assign(S.players[i],s));endGame();
     $('btnAgain').hidden=!ONL.host;$('btnChange').textContent=ONL.host?'Volver a la sala':'Salir de la sala';break;
   case 'lobbyback':
-    closeM('mQuestion');closeM('mEnd');stopConfetti();ONL.started=false;ONL.pending=null;ONL.phase='idle';S.phase='setup';
+    $('btnStop').hidden=true;qTimerStop();closeM('mQuestion');closeM('mEnd');stopConfetti();ONL.started=false;ONL.pending=null;ONL.phase='idle';S.phase='setup';
     $('btnRoll').textContent='Tirar el dado';setView('online');showRoomUI();break;
   }
 }
@@ -1356,7 +1552,7 @@ async function apply(ev){
   const row=document.createElement('div');row.id='ansRow';row.className='names';row.hidden=true;
   row.innerHTML='<label><input id="ansIn" maxlength="120" placeholder="Tu respuesta" aria-label="Tu respuesta"><button class="btn small" id="ansSend" type="button">Enviar</button></label>';
   $('flip').after(row,gv);
-  $('ansSend').onclick=()=>{const v=$('ansIn').value.trim();if(!v)return;sendHost({t:'given',text:v});$('ansRow').hidden=true;$('qHint').textContent='Respuesta enviada. Corrigiendo…';};
+  $('ansSend').onclick=()=>{const v=$('ansIn').value.trim();if(!v)return;sendHost({t:'given',text:v});qTimerStop();$('ansRow').hidden=true;$('qHint').textContent='Respuesta enviada. Corrigiendo…';};
   $('ansIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('ansSend').click();});
   $('onAvs').innerHTML=AVATARS.map(a=>`<button type="button" class="av" data-oav="${a}" aria-pressed="${a===ONL.av}">${a}</button>`).join('');
   $('onAvs').onclick=e=>{const b=e.target.closest('[data-oav]');if(!b)return;ONL.av=b.dataset.oav;$('onAvs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));};
